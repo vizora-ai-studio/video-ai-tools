@@ -1,0 +1,48 @@
+name: animate-image
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: "مسار الصورة داخل المخزن (مثال: images/poster.jpg)"
+        required: true
+        default: "images/sample.jpg"
+      effect:
+        description: "المؤثر"
+        type: choice
+        default: zoom_in
+        options: [zoom_in, zoom_out, pan_left, pan_right, pan_up, pan_down]
+      seconds:
+        description: "عدد الثواني"
+        default: "5"
+      width:
+        description: "العرض"
+        default: "1080"
+      height:
+        description: "الارتفاع"
+        default: "1920"
+permissions:
+  contents: write
+jobs:
+  animate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: animate
+        run: |
+          mkdir -p outputs
+          OUT="outputs/$(basename "${{ inputs.image }}" | sed 's/\.[^.]*$//')_${{ inputs.effect }}.mp4"
+          bash scripts/animate.sh "${{ inputs.image }}" "$OUT" "${{ inputs.effect }}" "${{ inputs.seconds }}" "${{ inputs.width }}" "${{ inputs.height }}"
+          ls -la outputs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: outputs/*.mp4
+      - name: save to repo
+        run: |
+          git config user.name "video-bot"
+          git config user.email "video-bot@users.noreply.github.com"
+          git add outputs
+          git commit -m "add video" || true
+          git push || true
