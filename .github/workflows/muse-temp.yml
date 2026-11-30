@@ -48,14 +48,17 @@ jobs:
               push("t1")
               code = None
               for i in range(30):
-                  msgs = requests.get(api + "/messages", headers=H).json().get("hydra:member", [])
-                  for m in msgs:
-                      full = requests.get(api + "/messages/" + m["id"], headers=H).json()
+                  try:
+                      msgs = requests.get(api + "/messages", headers=H, timeout=20).json().get("hydra:member", [])
+                      fulls = [requests.get(api + "/messages/" + m["id"], headers=H, timeout=20).json() for m in msgs]
+                  except Exception:
+                      time.sleep(15); continue
+                  for full in fulls:
                       mm = re.search(r"\b(\d{6})\b", (full.get("subject","") + " " + full.get("text","")))
                       if mm:
                           code = mm.group(1); break
                   if code: break
-                  time.sleep(10)
+                  time.sleep(12)
               open("outputs/t_mail.txt","w").write("mail domain: %s ; code received: %s" % (dom, bool(code)))
               if code:
                   pg.keyboard.type(code, delay=100)
