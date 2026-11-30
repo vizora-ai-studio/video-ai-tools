@@ -1,8 +1,9 @@
-What’s your birthday?
+Finish creating your account
 
-This information won’t be public.
-Why do I need to provide my birthday?
+This information won’t be public. Why do I need to provide my birthday?
 
+First name (required)
+Last name (required)
 Birthday
 Month
 November
