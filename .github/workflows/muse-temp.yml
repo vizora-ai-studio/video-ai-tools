@@ -58,6 +58,18 @@ jobs:
                   pg.keyboard.press("Enter")
                   pg.wait_for_timeout(10000)
                   snap(pg, "t2")
+                  sels = pg.query_selector_all("select")
+                  open("outputs/t_sel.txt","w").write("selects: %d" % len(sels))
+                  if len(sels) >= 3:
+                      sels[0].select_option(label="March")
+                      sels[1].select_option(label="12")
+                      sels[2].select_option(label="1994")
+                      pg.wait_for_timeout(1000)
+                      pg.get_by_role("button", name="Confirm").first.click()
+                      pg.wait_for_timeout(10000)
+                      snap(pg, "t3")
+                      pg.wait_for_timeout(15000)
+                      snap(pg, "t4")
               push("t2")
               b.close()
           PY
