@@ -31,7 +31,8 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: animate
         run: |
-          mkdir -p outputs
+          mkdir -p outputs images
+          [ -f "${{ inputs.image }}" ] || ffmpeg -loglevel error -f lavfi -i testsrc2=s=1080x1920 -frames:v 1 "${{ inputs.image }}"
           OUT="outputs/$(basename "${{ inputs.image }}" | sed 's/\.[^.]*$//')_${{ inputs.effect }}.mp4"
           bash scripts/animate.sh "${{ inputs.image }}" "$OUT" "${{ inputs.effect }}" "${{ inputs.seconds }}" "${{ inputs.width }}" "${{ inputs.height }}"
           ls -la outputs
