@@ -1,0 +1,64 @@
+name: muse-temp
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  signup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install browser
+        run: |
+          pip install playwright requests
+          playwright install --with-deps chromium
+      - name: Signup with temp mailbox
+        run: |
+          mkdir -p outputs
+          cat > temp.py <<'PY'
+          import subprocess, time, re, secrets, requests
+          from playwright.sync_api import sync_playwright
+          def push(msg):
+              subprocess.run("git config user.name github-actions; git config user.email actions@github.com; git add outputs; git commit -q -m '%s' || true; git pull --rebase -q; git push -q || true" % msg, shell=True)
+          def snap(pg, name):
+              pg.screenshot(path="outputs/%s.png" % name)
+              open("outputs/%s.txt" % name, "w").write(pg.inner_text("body")[:2500] + "\nURL: " + pg.url)
+          api = "https://api.mail.tm"
+          doms = requests.get(api + "/domains").json()["hydra:member"]
+          dom = doms[0]["domain"]
+          addr = "vz" + secrets.token_hex(5) + "@" + dom
+          pw = secrets.token_urlsafe(12)
+          requests.post(api + "/accounts", json={"address": addr, "password": pw})
+          tok = requests.post(api + "/token", json={"address": addr, "password": pw}).json()["token"]
+          H = {"Authorization": "Bearer " + tok}
+          with sync_playwright() as p:
+              b = p.chromium.launch()
+              ctx = b.new_context(viewport={"width":1280,"height":900}, locale="en-US", timezone_id="America/Los_Angeles")
+              pg = ctx.new_page()
+              pg.goto("https://muse.ai", wait_until="networkidle", timeout=60000)
+              pg.fill("input", addr)
+              pg.click("text=Continue")
+              pg.wait_for_timeout(8000)
+              snap(pg, "t1")
+              push("t1")
+              code = None
+              for i in range(30):
+                  msgs = requests.get(api + "/messages", headers=H).json().get("hydra:member", [])
+                  for m in msgs:
+                      full = requests.get(api + "/messages/" + m["id"], headers=H).json()
+                      mm = re.search(r"\b(\d{6})\b", (full.get("subject","") + " " + full.get("text","")))
+                      if mm:
+                          code = mm.group(1); break
+                  if code: break
+                  time.sleep(10)
+              open("outputs/t_mail.txt","w").write("mail domain: %s ; code received: %s" % (dom, bool(code)))
+              if code:
+                  pg.keyboard.type(code, delay=100)
+                  pg.wait_for_timeout(2000)
+                  pg.keyboard.press("Enter")
+                  pg.wait_for_timeout(10000)
+                  snap(pg, "t2")
+              push("t2")
+              b.close()
+          PY
+          python temp.py
