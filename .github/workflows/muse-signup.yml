@@ -1,0 +1,52 @@
+name: muse-signup
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  signup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install browser
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Signup flow
+        run: |
+          mkdir -p outputs
+          cat > signup.py <<'PY'
+          import subprocess, time, os
+          from playwright.sync_api import sync_playwright
+          def push(msg):
+              subprocess.run("git config user.name github-actions; git config user.email actions@github.com; git add outputs; git commit -m '%s' || true; git pull --rebase -q; git push -q || true" % msg, shell=True)
+          def snap(pg, name):
+              pg.screenshot(path="outputs/%s.png" % name)
+              open("outputs/%s.txt" % name, "w").write(pg.inner_text("body")[:2500] + "\nURL: " + pg.url)
+          with sync_playwright() as p:
+              b = p.chromium.launch()
+              ctx = b.new_context(viewport={"width":1280,"height":900}, locale="en-US", timezone_id="America/Los_Angeles")
+              pg = ctx.new_page()
+              pg.goto("https://muse.ai", wait_until="networkidle", timeout=60000)
+              pg.fill("input", "Vizoravizora39@gmail.com")
+              pg.click("text=Continue")
+              pg.wait_for_timeout(8000)
+              snap(pg, "step1")
+              push("step1")
+              code = None
+              for i in range(60):
+                  subprocess.run("git pull -q --rebase", shell=True)
+                  if os.path.exists("outputs/code.txt"):
+                      code = open("outputs/code.txt").read().strip()
+                      if code: break
+                  time.sleep(10)
+              if code:
+                  pg.keyboard.type(code, delay=100)
+                  pg.wait_for_timeout(3000)
+                  pg.keyboard.press("Enter")
+                  pg.wait_for_timeout(10000)
+                  snap(pg, "step2")
+                  push("step2")
+              b.close()
+          PY
+          python signup.py
