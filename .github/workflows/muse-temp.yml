@@ -67,9 +67,13 @@ jobs:
                   sels = pg.query_selector_all("select")
                   open("outputs/t_sel.txt","w").write("selects: %d" % len(sels))
                   if len(sels) >= 3:
-                      sels[0].select_option(label="March")
-                      sels[1].select_option(label="12")
-                      sels[2].select_option(label="1994")
+                      for i, want in enumerate(["3", "12", "1994"]):
+                          el = pg.query_selector_all("select")[i]
+                          opts = el.evaluate("e => Array.from(e.options).map(o => [o.value, o.text])")
+                          pick = [o for o in opts if o[0] == want or o[1].strip() == want or (i == 0 and o[1].strip() == "March")]
+                          open("outputs/t_opt%d.txt" % i, "w").write(str(opts[:6]) + " pick=" + str(pick[-1:] ))
+                          el.select_option(value=pick[-1][0])
+                          pg.wait_for_timeout(500)
                       pg.wait_for_timeout(1000)
                       pg.get_by_role("button", name="Confirm").first.click()
                       pg.wait_for_timeout(10000)
